@@ -1,0 +1,2303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BlockWorld 3D - English Level 1 Adventure</title>
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* Basic reset and font for game feel */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #87CEEB;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* Crosshair in the center of the screen */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 10;
+            display: none;
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 0 2px rgba(0,0,0,0.8);
+        }
+
+        #crosshair::before {
+            top: 9px;
+            left: 0;
+            width: 20px;
+            height: 2px;
+        }
+
+        #crosshair::after {
+            top: 0;
+            left: 9px;
+            width: 2px;
+            height: 20px;
+        }
+
+        /* Hotbar at the bottom */
+        #hotbar-container {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #selected-block-name {
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+            margin-bottom: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 4px 12px;
+            border-radius: 4px;
+        }
+
+        #hotbar {
+            display: flex;
+            background-color: rgba(30, 30, 30, 0.75);
+            border: 4px solid #555;
+            border-radius: 6px;
+            padding: 4px;
+            gap: 6px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.5);
+            pointer-events: auto;
+        }
+
+        .slot {
+            width: 52px;
+            height: 52px;
+            background-color: rgba(139, 139, 139, 0.5);
+            border: 3px solid #373737;
+            border-top-color: #222;
+            border-left-color: #222;
+            border-bottom-color: #aaa;
+            border-right-color: #aaa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .slot.active {
+            border: 4px solid #ffffff;
+            transform: scale(1.08);
+            background-color: rgba(180, 180, 180, 0.7);
+            box-shadow: 0 0 10px rgba(255,255,255,0.6);
+        }
+
+        .slot-number {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .slot-preview {
+            width: 32px;
+            height: 32px;
+            image-rendering: pixelated;
+            border: 1px solid rgba(0,0,0,0.4);
+        }
+
+        /* Start and pause menu */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 35, 0.78);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .menu-box {
+            background: #2c2c2c;
+            border: 4px solid #1a1a1a;
+            box-shadow: inset 0 0 0 4px #4a4a4a, 0 15px 35px rgba(0,0,0,0.7);
+            padding: 30px 40px;
+            border-radius: 8px;
+            max-width: 550px;
+            width: 95%;
+        }
+
+        h1 {
+            font-size: 38px;
+            margin: 0 0 10px 0;
+            color: #55ff55;
+            text-shadow: 3px 3px 0 #1b4d1b;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            color: #cccccc;
+            margin-bottom: 25px;
+            font-size: 15px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 25px;
+            font-size: 14px;
+            border: 2px solid #3f3f3f;
+        }
+
+        .control-item span {
+            color: #ffff55;
+            font-weight: bold;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .mc-btn {
+            background: #6e6e6e;
+            color: white;
+            border: 3px solid #1e1e1e;
+            border-top-color: #a8a8a8;
+            border-left-color: #a8a8a8;
+            padding: 14px 24px;
+            font-size: 18px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            text-shadow: 2px 2px 0 #222;
+            border-radius: 4px;
+            transition: background 0.15s, transform 0.05s;
+        }
+
+        .mc-btn:hover {
+            background: #7e8a9c;
+            border-top-color: #b8c6db;
+            border-left-color: #b8c6db;
+        }
+
+        .mc-btn:active {
+            transform: translateY(2px);
+        }
+
+        .mc-btn.primary {
+            background: #3c8527;
+            border-top-color: #6cc349;
+            border-left-color: #6cc349;
+        }
+
+        .mc-btn.primary:hover {
+            background: #489e30;
+        }
+
+        /* Info HUD top-left */
+        #hud-info {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            color: white;
+            font-size: 13px;
+            text-shadow: 1px 1px 0 #000;
+            background: rgba(15, 23, 35, 0.72);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            padding: 10px 14px;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 10;
+            line-height: 1.55;
+        }
+
+        #compass-display {
+            color: #ffdf5d;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* Treasure Hunt HUD top-right */
+        #quest-hud {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            background: rgba(20, 26, 38, 0.85);
+            border: 2px solid #d4af37;
+            border-radius: 8px;
+            padding: 12px 14px;
+            color: #f3f4f6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 13px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .quest-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.4);
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #ffd700;
+            font-size: 14px;
+        }
+
+        .quest-clue-text {
+            line-height: 1.45;
+            color: #e5e7eb;
+            margin-bottom: 8px;
+        }
+
+        .quest-clue-text strong {
+            color: #7dd3fc;
+            text-decoration: underline dotted;
+        }
+
+        .quest-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #9ca3af;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 6px;
+        }
+
+        /* Modals for chest riddle, field journal, and completion screen */
+        .modal-backdrop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 14, 22, 0.82);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 35;
+            padding: 16px;
+        }
+
+        .modal-card {
+            background: #1e2533;
+            border: 3px solid #d4af37;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.8);
+            border-radius: 10px;
+            max-width: 560px;
+            width: 100%;
+            padding: 24px 28px;
+            color: #f9fafb;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: left;
+        }
+
+        .modal-card h2 {
+            margin: 0 0 8px 0;
+            color: #ffd700;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-subtitle {
+            color: #9ca3af;
+            font-size: 13.5px;
+            margin-bottom: 16px;
+        }
+
+        .vocab-question {
+            background: rgba(0, 0, 0, 0.35);
+            border-left: 4px solid #38bdf8;
+            padding: 12px 14px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        .quiz-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .quiz-opt-btn {
+            background: #2d3748;
+            color: #f3f4f6;
+            border: 2px solid #4a5568;
+            padding: 12px 14px;
+            border-radius: 6px;
+            text-align: left;
+            font-size: 14.5px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .quiz-opt-btn:hover {
+            background: #3b475c;
+            border-color: #ffd700;
+        }
+
+        .quiz-opt-btn.wrong {
+            background: #7f1d1d;
+            border-color: #ef4444;
+        }
+
+        .quiz-feedback {
+            min-height: 22px;
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .journal-entry {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #374151;
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            font-size: 13.5px;
+        }
+
+        .journal-entry.completed {
+            border-left: 4px solid #22c55e;
+        }
+
+        .journal-entry.current {
+            border-left: 4px solid #ffd700;
+            background: rgba(212, 175, 55, 0.1);
+        }
+
+        .action-row {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .ui-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .ui-btn:hover {
+            background: #2563eb;
+        }
+
+        .ui-btn.gold {
+            background: #d97706;
+        }
+
+        .ui-btn.gold:hover {
+            background: #b45309;
+        }
+
+        .ui-btn.secondary {
+            background: #4b5563;
+        }
+
+        .ui-btn.secondary:hover {
+            background: #374151;
+        }
+
+        /* Toast notification */
+        #toast {
+            position: absolute;
+            bottom: 105px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 35, 0.9);
+            color: #ffd700;
+            padding: 10px 20px;
+            border-radius: 6px;
+            border: 2px solid #ffd700;
+            font-weight: bold;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 30;
+            text-align: center;
+        }
+
+        /* Mobile touch controls */
+        #mobile-controls {
+            display: none;
+            position: absolute;
+            bottom: 95px;
+            left: 0;
+            width: 100%;
+            padding: 0 20px;
+            justify-content: space-between;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        @media (pointer: coarse) {
+            #mobile-controls {
+                display: flex;
+            }
+        }
+
+        .touch-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(2, 48px);
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .touch-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .t-btn {
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .t-btn:active {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* Small shortcut button in bottom-left corner */
+        #skip-phase2-btn {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            z-index: 25;
+            background: rgba(15, 23, 35, 0.65);
+            color: #93c5fd;
+            border: 1px solid rgba(147, 197, 253, 0.35);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 9.5px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        #skip-phase2-btn:hover {
+            background: rgba(30, 58, 138, 0.9);
+            color: #ffffff;
+            border-color: #ffd700;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Coordinates & Compass -->
+    <div id="hud-info">
+        <div><strong>BlockWorld 3D • English Level 1</strong></div>
+        <div id="compass-display">Compass: N (0°)</div>
+        <div id="coords">Position: 0, 0, 0</div>
+        <div id="target-hint" style="color: #93c5fd;">Target: -</div>
+    </div>
+
+    <!-- Treasure Hunt HUD -->
+    <div id="quest-hud">
+        <div class="quest-header">
+            <span id="quest-stage-title">Clue 1 of 5</span>
+            <span id="quest-timer">00:00</span>
+        </div>
+        <div id="quest-clue-text" class="quest-clue-text">
+            Loading clue...
+        </div>
+        <div class="quest-footer">
+            <span>[C] Listen to clue</span>
+            <span>[J] Journal • [H] Vocabulary Hint</span>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">New treasure hunt started!</div>
+
+    <!-- Hotbar -->
+    <div id="hotbar-container">
+        <div id="selected-block-name">Grass Block</div>
+        <div id="hotbar"></div>
+    </div>
+
+    <!-- Tiny shortcut button to jump straight to Part 2 (NPC Quest) -->
+    <button id="skip-phase2-btn" title="Skip directly to Part 2 (Lakeside Villager)">⏭ Part 2</button>
+
+    <!-- Touch buttons for tablet/mobile -->
+    <div id="mobile-controls">
+        <div class="touch-pad">
+            <div></div>
+            <button class="t-btn" id="btn-w">W</button>
+            <div></div>
+            <button class="t-btn" id="btn-a">A</button>
+            <button class="t-btn" id="btn-s">S</button>
+            <button class="t-btn" id="btn-d">D</button>
+        </div>
+        <div class="touch-actions">
+            <button class="t-btn" style="padding: 12px;" id="btn-jump">Jump</button>
+            <div style="display:flex; gap:6px;">
+                <button class="t-btn" style="padding: 12px;" id="btn-break">Dig/Open</button>
+                <button class="t-btn" style="padding: 12px;" id="btn-place">Build</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Treasure Chest & English Level 1 Vocabulary Check -->
+    <div id="chest-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <h2 id="chest-modal-title">🔒 Locked Treasure Chest</h2>
+            <p class="modal-subtitle">Solve the English Level 1 vocabulary check to unlock the next clue!</p>
+            <div id="chest-question" class="vocab-question"></div>
+            <div id="chest-options" class="quiz-options"></div>
+            <div id="chest-feedback" class="quiz-feedback"></div>
+            <div class="action-row">
+                <button id="chest-listen-btn" class="ui-btn secondary">🔊 Listen to Clue</button>
+                <button id="chest-close-btn" class="ui-btn secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Field Journal -->
+    <div id="journal-modal" class="modal-backdrop">
+        <div class="modal-card" style="max-height: 85vh; overflow-y: auto;">
+            <h2>📖 Explorer's Field Journal (English Level 1)</h2>
+            <p class="modal-subtitle">Use cardinal directions (N, E, S, W) and landscape clues to locate each chest.</p>
+            <div id="journal-entries"></div>
+            <div class="action-row">
+                <button id="journal-listen-btn" class="ui-btn gold">🔊 Read Current Clue</button>
+                <button id="journal-close-btn" class="ui-btn">Back to Game</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Completion Screen when all chests are found -->
+    <div id="victory-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <h2>🏆 Part 1 Complete: Treasure Hunt!</h2>
+            <p class="modal-subtitle" id="victory-stats">Great job! You solved all clues.</p>
+            <div class="vocab-question">
+                <strong>Key Vocabulary Mastered (English Level 1):</strong>
+                <ul id="victory-vocab-list" style="margin: 8px 0 0 18px; padding: 0; line-height: 1.6;"></ul>
+            </div>
+            <div class="vocab-question" style="border-left-color: #22c55e;">
+                <strong>New Quest Unlocked – Part 2: The Villager's Request</strong><br>
+                Elder Thomas near the southeast lake urgently needs assistance. Find him and press <strong>E</strong> or click on him to speak!
+            </div>
+            <div class="action-row">
+                <button id="victory-new-btn" class="ui-btn secondary">Restart Everything</button>
+                <button id="victory-explore-btn" class="ui-btn gold">Continue to Part 2 (NPC Quest)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: NPC Dialogue (English Level 1) -->
+    <div id="npc-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <h2 id="npc-modal-title">🧑 Elder Thomas (Lakeside Villager)</h2>
+            <p class="modal-subtitle" id="npc-modal-subtitle">Choose the most appropriate and polite response in English.</p>
+            <div id="npc-dialogue-text" class="vocab-question"></div>
+            <div id="npc-options" class="quiz-options"></div>
+            <div id="npc-feedback" class="quiz-feedback"></div>
+            <div class="action-row">
+                <button id="npc-listen-btn" class="ui-btn secondary">🔊 Listen to Villager</button>
+                <button id="npc-close-btn" class="ui-btn secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start and Pause Menu -->
+    <div id="overlay">
+        <div class="menu-box">
+            <h1>TREASURE HUNT 3D</h1>
+            <p class="subtitle">English Level 1 • Navigate using your compass and English clues</p>
+            
+            <div class="controls-grid">
+                <div class="control-item"><span>W A S D</span> : Move around</div>
+                <div class="control-item"><span>Space</span> : Jump / Swim</div>
+                <div class="control-item"><span>Left Click</span> : Dig / Open chest</div>
+                <div class="control-item"><span>Right Click / E</span> : Place / Talk</div>
+                <div class="control-item"><span>J</span> : Open Field Journal</div>
+                <div class="control-item"><span>C</span> : Listen to Clue</div>
+                <div class="control-item"><span>H</span> : Vocabulary Hint</div>
+                <div class="control-item"><span>ESC</span> : Pause / Menu</div>
+            </div>
+
+            <div class="btn-group">
+                <button id="play-btn" class="mc-btn primary">Start Treasure Hunt</button>
+                <button id="new-world-btn" class="mc-btn">Generate New World & Hunt</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * BLOCKWORLD 3D - A single-file 3D voxel game for language learning.
+ * Includes procedural pixel textures, noise terrain, AABB collision physics,
+ * raycasting for block placement, and English Level 1 quests.
+ */
+
+// --- GLOBAL VARIABLES & CONSTANTS ---
+let scene, camera, renderer;
+let worldSeed = Math.random() * 10000;
+
+// World dimensions
+const WORLD_SIZE = 44; // 44x44 blocks in X and Z
+const WORLD_HEIGHT = 24;
+const WATER_LEVEL = 5;
+
+// Block storage: key "x,y,z" -> { type, mesh }
+const blocks = new Map();
+const blockMeshes = []; // List for raycasting
+
+// Player physics and state
+const player = {
+    position: new THREE.Vector3(WORLD_SIZE / 2, 16, WORLD_SIZE / 2),
+    velocity: new THREE.Vector3(0, 0, 0),
+    height: 1.75,
+    eyeHeight: 1.6,
+    radius: 0.32,
+    speed: 5.5,
+    sprintMultiplier: 1.55,
+    jumpForce: 8.2,
+    gravity: 22.0,
+    onGround: false,
+    yaw: 0,
+    pitch: 0
+};
+
+// Input states
+const keys = {
+    KeyW: false,
+    KeyA: false,
+    KeyS: false,
+    KeyD: false,
+    ArrowUp: false,
+    ArrowDown: false,
+    ArrowLeft: false,
+    ArrowRight: false,
+    Space: false,
+    ShiftLeft: false,
+    ShiftRight: false
+};
+
+function resetKeys() {
+    for (const k in keys) {
+        keys[k] = false;
+    }
+}
+
+function updateHudCount() {
+    const countEl = document.getElementById('block-count');
+    if (countEl) {
+        countEl.textContent = `Blocks in world: ${blocks.size}`;
+    }
+}
+
+// --- GAME STATE, BLOCK DEFINITIONS & PROCEDURAL TEXTURES ---
+
+let isPlaying = false;
+let modalOpen = false;
+let selectedSlot = 0;
+let highlightMesh = null;
+const raycaster = new THREE.Raycaster();
+raycaster.far = 6.5;
+
+let npcGroup = null;
+let dogGroup = null;
+const npcMeshes = [];
+let timerInterval = null;
+
+const questState = {
+    stages: [],
+    currentIndex: 0,
+    completed: false,
+    startTime: 0,
+    elapsedSeconds: 0,
+    learnedVocab: [],
+    npcQuestStage: 'locked',
+    npcPos: null,
+    dogPos: null
+};
+
+const BLOCK_TYPES = [
+    { id: 'grass', name: 'Grass Block' },
+    { id: 'dirt', name: 'Dirt Block' },
+    { id: 'stone', name: 'Stone Block' },
+    { id: 'wood', name: 'Oak Log' },
+    { id: 'leaves', name: 'Oak Leaves' },
+    { id: 'sand', name: 'Sand Block' },
+    { id: 'planks', name: 'Wooden Planks' },
+    { id: 'glass', name: 'Glass Block' }
+];
+
+const BLOCK_LABELS_EN = {
+    grass: 'Grass Block',
+    dirt: 'Dirt Block',
+    stone: 'Stone Block',
+    wood: 'Oak Log',
+    leaves: 'Oak Leaves',
+    sand: 'Sand Block',
+    planks: 'Wooden Planks',
+    glass: 'Glass Block',
+    water: 'Water',
+    mossy: 'Mossy Cobblestone',
+    chest: 'Locked Treasure Chest'
+};
+
+const blockMaterials = {};
+const previewDataUrls = {};
+const unitBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+function createPixelCanvas(drawFn) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    drawFn(ctx);
+    return canvas;
+}
+
+function canvasToTexture(canvas) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    return tex;
+}
+
+function fillNoisePixels(ctx, baseColors) {
+    for (let x = 0; x < 16; x++) {
+        for (let y = 0; y < 16; y++) {
+            ctx.fillStyle = baseColors[(x * 7 + y * 13 + (x ^ y)) % baseColors.length];
+            ctx.fillRect(x, y, 1, 1);
+        }
+    }
+}
+
+function initTexturesAndMaterials() {
+    // Grass top, side, and dirt
+    const dirtCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#866043', '#79553a', '#6b4a32', '#91684a']));
+    const grassTopCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#5da130', '#529328', '#68b037', '#4a8523']));
+    const grassSideCanvas = createPixelCanvas(ctx => {
+        fillNoisePixels(ctx, ['#866043', '#79553a', '#6b4a32']);
+        for (let x = 0; x < 16; x++) {
+            const drip = 3 + ((x * 5) % 4);
+            for (let y = 0; y < drip; y++) {
+                ctx.fillStyle = (x + y) % 2 === 0 ? '#5da130' : '#529328';
+                ctx.fillRect(x, y, 1, 1);
+            }
+        }
+    });
+
+    const dirtMat = new THREE.MeshLambertMaterial({ map: canvasToTexture(dirtCanvas) });
+    const grassTopMat = new THREE.MeshLambertMaterial({ map: canvasToTexture(grassTopCanvas) });
+    const grassSideMat = new THREE.MeshLambertMaterial({ map: canvasToTexture(grassSideCanvas) });
+
+    blockMaterials.dirt = dirtMat;
+    blockMaterials.grass = [grassSideMat, grassSideMat, grassTopMat, dirtMat, grassSideMat, grassSideMat];
+    previewDataUrls.dirt = dirtCanvas.toDataURL();
+    previewDataUrls.grass = grassSideCanvas.toDataURL();
+
+    // Stone & Mossy Stone
+    const stoneCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#7d7d7d', '#707070', '#8a8a8a', '#656565']));
+    blockMaterials.stone = new THREE.MeshLambertMaterial({ map: canvasToTexture(stoneCanvas) });
+    previewDataUrls.stone = stoneCanvas.toDataURL();
+
+    const mossyCanvas = createPixelCanvas(ctx => {
+        fillNoisePixels(ctx, ['#757575', '#686868', '#828282']);
+        for (let i = 0; i < 65; i++) {
+            const mx = (i * 7) % 16;
+            const my = (i * 11) % 16;
+            ctx.fillStyle = i % 2 === 0 ? '#4e8a2c' : '#3d7021';
+            ctx.fillRect(mx, my, 2, 1);
+        }
+    });
+    blockMaterials.mossy = new THREE.MeshLambertMaterial({ map: canvasToTexture(mossyCanvas) });
+
+    // Oak Log & Leaves
+    const woodSideCanvas = createPixelCanvas(ctx => {
+        for (let x = 0; x < 16; x++) {
+            for (let y = 0; y < 16; y++) {
+                ctx.fillStyle = x % 3 === 0 ? '#4a351d' : (x % 2 === 0 ? '#684c2b' : '#594023');
+                ctx.fillRect(x, y, 1, 1);
+            }
+        }
+    });
+    const woodTopCanvas = createPixelCanvas(ctx => {
+        ctx.fillStyle = '#9c7c4e';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.strokeStyle = '#684c2b';
+        ctx.strokeRect(2.5, 2.5, 11, 11);
+        ctx.strokeRect(5.5, 5.5, 5, 5);
+    });
+    const woodSideMat = new THREE.MeshLambertMaterial({ map: canvasToTexture(woodSideCanvas) });
+    const woodTopMat = new THREE.MeshLambertMaterial({ map: canvasToTexture(woodTopCanvas) });
+    blockMaterials.wood = [woodSideMat, woodSideMat, woodTopMat, woodTopMat, woodSideMat, woodSideMat];
+    previewDataUrls.wood = woodSideCanvas.toDataURL();
+
+    const leavesCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#3a7d22', '#2f681b', '#47942b', '#275716']));
+    blockMaterials.leaves = new THREE.MeshLambertMaterial({ map: canvasToTexture(leavesCanvas) });
+    previewDataUrls.leaves = leavesCanvas.toDataURL();
+
+    // Sand
+    const sandCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#dfd39b', '#d5c78b', '#e7dca7', '#cbbd7e']));
+    blockMaterials.sand = new THREE.MeshLambertMaterial({ map: canvasToTexture(sandCanvas) });
+    previewDataUrls.sand = sandCanvas.toDataURL();
+
+    // Wooden Planks
+    const planksCanvas = createPixelCanvas(ctx => {
+        fillNoisePixels(ctx, ['#b69258', '#a8844c', '#c29e63']);
+        ctx.fillStyle = '#7a5d32';
+        for (let y = 0; y < 16; y += 4) {
+            ctx.fillRect(0, y, 16, 1);
+        }
+        ctx.fillRect(7, 0, 1, 4);
+        ctx.fillRect(14, 4, 1, 4);
+        ctx.fillRect(4, 8, 1, 4);
+        ctx.fillRect(11, 12, 1, 4);
+    });
+    blockMaterials.planks = new THREE.MeshLambertMaterial({ map: canvasToTexture(planksCanvas) });
+    previewDataUrls.planks = planksCanvas.toDataURL();
+
+    // Glass
+    const glassCanvas = createPixelCanvas(ctx => {
+        ctx.fillStyle = 'rgba(210, 242, 255, 0.35)';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 16, 1);
+        ctx.fillRect(0, 15, 16, 1);
+        ctx.fillRect(0, 0, 1, 16);
+        ctx.fillRect(15, 0, 1, 16);
+        ctx.fillRect(3, 3, 3, 1);
+        ctx.fillRect(3, 4, 1, 2);
+    });
+    blockMaterials.glass = new THREE.MeshLambertMaterial({
+        map: canvasToTexture(glassCanvas),
+        transparent: true,
+        opacity: 0.72
+    });
+    previewDataUrls.glass = glassCanvas.toDataURL();
+
+    // Water
+    const waterCanvas = createPixelCanvas(ctx => fillNoisePixels(ctx, ['#2b7de9', '#246fd4', '#3588f2']));
+    blockMaterials.water = new THREE.MeshLambertMaterial({
+        map: canvasToTexture(waterCanvas),
+        transparent: true,
+        opacity: 0.68
+    });
+
+    // Treasure Chest
+    const chestCanvas = createPixelCanvas(ctx => {
+        fillNoisePixels(ctx, ['#9c6525', '#8a571e', '#ab712c']);
+        ctx.fillStyle = '#262626';
+        ctx.fillRect(0, 0, 16, 2);
+        ctx.fillRect(0, 14, 16, 2);
+        ctx.fillRect(0, 0, 2, 16);
+        ctx.fillRect(14, 0, 2, 16);
+        ctx.fillRect(0, 6, 16, 2);
+        // Gold clasp
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(6, 5, 4, 4);
+    });
+    blockMaterials.chest = new THREE.MeshLambertMaterial({ map: canvasToTexture(chestCanvas) });
+}
+
+function getBlockKey(x, y, z) {
+    return `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+}
+
+function getBlock(x, y, z) {
+    return blocks.get(getBlockKey(x, y, z)) || null;
+}
+
+function addBlock(x, y, z, type) {
+    const bx = Math.floor(x);
+    const by = Math.floor(y);
+    const bz = Math.floor(z);
+    if (bx < 0 || bx >= WORLD_SIZE || bz < 0 || bz >= WORLD_SIZE || by < 0 || by > WORLD_HEIGHT + 8) {
+        return;
+    }
+
+    const key = getBlockKey(bx, by, bz);
+    if (blocks.has(key)) {
+        removeBlock(bx, by, bz, false);
+    }
+
+    const mat = blockMaterials[type] || blockMaterials.stone;
+    const mesh = new THREE.Mesh(unitBoxGeometry, mat);
+    mesh.position.set(bx + 0.5, by + 0.5, bz + 0.5);
+    mesh.userData = { x: bx, y: by, z: bz, type };
+
+    if (type !== 'water' && type !== 'glass') {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+    }
+
+    scene.add(mesh);
+    blocks.set(key, { type, mesh });
+    if (type !== 'water') {
+        blockMeshes.push(mesh);
+    }
+    updateHudCount();
+}
+
+function removeBlock(x, y, z, updateCount = true) {
+    const bx = Math.floor(x);
+    const by = Math.floor(y);
+    const bz = Math.floor(z);
+    const key = getBlockKey(bx, by, bz);
+    const existing = blocks.get(key);
+    if (!existing) return;
+
+    scene.remove(existing.mesh);
+    const idx = blockMeshes.indexOf(existing.mesh);
+    if (idx !== -1) {
+        blockMeshes.splice(idx, 1);
+    }
+    blocks.delete(key);
+    if (updateCount) updateHudCount();
+}
+
+// --- COMPASS & LANGUAGE SUPPORT ---
+
+function getPlayerCompassString() {
+    let deg = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const idx = Math.round(deg / 45) % 8;
+    return `${dirs[idx]} (${Math.round(deg)}°)`;
+}
+
+function getRelativeDirection(fromX, fromZ, toX, toZ) {
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    let angle = Math.atan2(dx, -dz) * 180 / Math.PI;
+    angle = (angle + 360) % 360;
+    const names = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+    return names[Math.round(angle / 45) % 8];
+}
+
+function showToast(msg, duration = 3500) {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.style.opacity = '1';
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+        toast.style.opacity = '0';
+    }, duration);
+}
+
+function speakCurrentClue() {
+    if (!('speechSynthesis' in window) || questState.stages.length === 0) return;
+    window.speechSynthesis.cancel();
+    let rawText = '';
+    if (!questState.completed) {
+        rawText = questState.stages[questState.currentIndex].clueHtml;
+    } else if (questState.npcQuestStage === 'find_npc') {
+        rawText = 'Head southeast to the tranquil lake and speak with Elder Thomas by pressing E or clicking on him.';
+    } else if (questState.npcQuestStage === 'build_bridge') {
+        rawText = 'Construct a solid bridge of at least 4 blocks across the water so Elder Thomas can reach his stranded dog, then speak to him again.';
+    } else {
+        rawText = 'Congratulations! You have completed both the Treasure Hunt and the Villager Bridge Quest.';
+    }
+    const cleanText = rawText.replace(/<[^>]*>/g, '');
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = 'en-GB';
+    utterance.rate = 0.92;
+    window.speechSynthesis.speak(utterance);
+    showToast('🔊 Reading objective aloud in English...');
+}
+
+function showGlossaryHint() {
+    if (questState.stages.length === 0) return;
+    if (!questState.completed) {
+        const stage = questState.stages[questState.currentIndex];
+        showToast(`Vocabulary Hint: ${stage.glossaryHint}`, 6000);
+    } else if (questState.npcQuestStage === 'find_npc') {
+        showToast('Vocabulary Hint: urgent = requiring immediate action, assistance = help, shoreline = edge of a lake', 6000);
+    } else if (questState.npcQuestStage === 'build_bridge') {
+        showToast('Vocabulary Hint: stranded = stuck without a way across, sturdy = strongly built and solid', 6000);
+    } else {
+        showToast('All quests are completed! Well done!', 4000);
+    }
+}
+
+// --- WORLD GENERATION & TREASURE HUNT (ENGLISH LEVEL 1) ---
+
+function pseudoNoise(x, z) {
+    const s = Math.sin(x * 0.14 + worldSeed) * Math.cos(z * 0.14 + worldSeed * 0.7);
+    const s2 = Math.sin((x + z) * 0.25 - worldSeed * 0.4) * 0.5;
+    return (s + s2) * 3.5;
+}
+
+function getSurfaceY(x, z) {
+    for (let y = WORLD_HEIGHT + 10; y >= 0; y--) {
+        const b = getBlock(x, y, z);
+        if (b && b.type !== 'water' && b.type !== 'leaves' && b.type !== 'wood') {
+            return y;
+        }
+    }
+    return WATER_LEVEL;
+}
+
+function createTree(x, y, z) {
+    const height = 4 + Math.floor(Math.random() * 2);
+    for (let i = 1; i <= height; i++) {
+        addBlock(x, y + i, z, 'wood');
+    }
+    for (let lx = -2; lx <= 2; lx++) {
+        for (let lz = -2; lz <= 2; lz++) {
+            for (let ly = height - 1; ly <= height + 1; ly++) {
+                if (Math.abs(lx) + Math.abs(lz) + Math.abs(ly - height) <= 3) {
+                    if (!getBlock(x + lx, y + ly, z + lz)) {
+                        addBlock(x + lx, y + ly, z + lz, 'leaves');
+                    }
+                }
+            }
+        }
+    }
+}
+
+function generateWorld() {
+    // Clear existing blocks
+    for (const [, block] of blocks) {
+        scene.remove(block.mesh);
+    }
+    blocks.clear();
+    blockMeshes.length = 0;
+    worldSeed = Math.random() * 10000;
+
+    // 1. Generate base terrain
+    let summitPos = { x: 10, y: 0, z: 10 };
+    let lakePos = { x: 30, y: WATER_LEVEL, z: 30 };
+
+    for (let x = 0; x < WORLD_SIZE; x++) {
+        for (let z = 0; z < WORLD_SIZE; z++) {
+            // Create a prominent mountain peak in the northwest quadrant
+            const distMount = Math.hypot(x - 10, z - 10);
+            const mountBoost = Math.max(0, 9 - distMount * 0.9);
+
+            // Create a lake in the southeast quadrant
+            const distLake = Math.hypot(x - 32, z - 32);
+            const lakeDip = distLake < 7 ? (7 - distLake) * 0.8 : 0;
+
+            let h = Math.floor(7 + pseudoNoise(x, z) + mountBoost - lakeDip);
+            h = Math.max(2, Math.min(WORLD_HEIGHT - 2, h));
+
+            if (h > summitPos.y && x > 3 && x < WORLD_SIZE - 3 && z > 3 && z < WORLD_SIZE - 3) {
+                summitPos = { x, y: h, z };
+            }
+
+            for (let y = 0; y <= h; y++) {
+                let type = 'stone';
+                if (y === h) {
+                    type = h <= WATER_LEVEL + 1 ? 'sand' : 'grass';
+                } else if (y >= h - 2) {
+                    type = h <= WATER_LEVEL + 1 ? 'sand' : 'dirt';
+                }
+                addBlock(x, y, z, type);
+            }
+
+            if (h < WATER_LEVEL) {
+                for (let y = h + 1; y <= WATER_LEVEL; y++) {
+                    addBlock(x, y, z, 'water');
+                }
+            }
+        }
+    }
+
+    // Place trees in an oak grove in the northeast (x ~ 33, z ~ 11)
+    const groveCenter = { x: 33, z: 11 };
+    for (let i = 0; i < 14; i++) {
+        const tx = Math.floor(groveCenter.x + (Math.random() - 0.5) * 10);
+        const tz = Math.floor(groveCenter.z + (Math.random() - 0.5) * 10);
+        if (tx > 2 && tx < WORLD_SIZE - 3 && tz > 2 && tz < WORLD_SIZE - 3) {
+            const ty = getSurfaceY(tx, tz);
+            if (ty > WATER_LEVEL + 1) {
+                createTree(tx, ty, tz);
+            }
+        }
+    }
+
+    // 2. Build 5 distinct landmarks & place treasure chests
+    // Landmark 1: Coastal Arch (Southwest: x=10, z=34)
+    const archPos = { x: 10, z: 34 };
+    const archY = getSurfaceY(archPos.x, archPos.z);
+    for (let dy = 1; dy <= 4; dy++) {
+        addBlock(archPos.x - 2, archY + dy, archPos.z, 'mossy');
+        addBlock(archPos.x + 2, archY + dy, archPos.z, 'mossy');
+    }
+    for (let dx = -2; dx <= 2; dx++) {
+        addBlock(archPos.x + dx, archY + 5, archPos.z, 'mossy');
+    }
+    const chest1 = { x: archPos.x, y: archY + 1, z: archPos.z };
+    addBlock(chest1.x, chest1.y, chest1.z, 'chest');
+
+    // Landmark 2: Secluded Grove (Northeast: x=33, z=11)
+    const groveY = getSurfaceY(groveCenter.x, groveCenter.z);
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+            addBlock(groveCenter.x + dx, groveY, groveCenter.z + dz, 'planks');
+        }
+    }
+    const chest2 = { x: groveCenter.x, y: groveY + 1, z: groveCenter.z };
+    addBlock(chest2.x, chest2.y, chest2.z, 'chest');
+
+    // Landmark 3: Rugged Summit (Northwest: summitPos)
+    const chest3 = { x: summitPos.x, y: summitPos.y + 1, z: summitPos.z };
+    addBlock(chest3.x, chest3.y, chest3.z, 'chest');
+
+    // Landmark 4: Tranquil Waters Pier (Southeast: lakePos)
+    for (let dx = -3; dx <= 0; dx++) {
+        addBlock(lakePos.x + dx, WATER_LEVEL + 1, lakePos.z, 'planks');
+    }
+    const chest4 = { x: lakePos.x, y: WATER_LEVEL + 2, z: lakePos.z };
+    addBlock(chest4.x, chest4.y, chest4.z, 'chest');
+
+    // Landmark 5: Subterranean Vault beneath glass beacon near center (x=22, z=24)
+    const vaultPos = { x: 22, z: 24 };
+    const vaultY = getSurfaceY(vaultPos.x, vaultPos.z);
+    addBlock(vaultPos.x, vaultY + 1, vaultPos.z, 'glass');
+    addBlock(vaultPos.x, vaultY + 2, vaultPos.z, 'glass');
+    removeBlock(vaultPos.x, vaultY, vaultPos.z, false);
+    const chest5 = { x: vaultPos.x, y: vaultY - 1, z: vaultPos.z };
+    // Spawn player near the center facing north and ensure spawn space is clear
+    const spawnX = 22;
+    const spawnZ = 18;
+    const spawnY = getSurfaceY(spawnX, spawnZ) + 1;
+    removeBlock(spawnX, spawnY, spawnZ, false);
+    removeBlock(spawnX, spawnY + 1, spawnZ, false);
+    player.position.set(spawnX + 0.5, spawnY + 0.1, spawnZ + 0.5);
+    player.velocity.set(0, 0, 0);
+    player.yaw = 0;
+    player.pitch = 0;
+
+    // 3. Initialize Treasure Hunt clues (English Level 1)
+    const dir1 = getRelativeDirection(spawnX, spawnZ, chest1.x, chest1.z);
+    const dir2 = getRelativeDirection(chest1.x, chest1.z, chest2.x, chest2.z);
+    const dir3 = getRelativeDirection(chest2.x, chest2.z, chest3.x, chest3.z);
+    const dir4 = getRelativeDirection(chest3.x, chest3.z, chest4.x, chest4.z);
+    const dir5 = getRelativeDirection(chest4.x, chest4.z, chest5.x, chest5.z);
+
+    questState.stages = [
+        {
+            title: 'Clue 1: The Coastal Arch',
+            pos: chest1,
+            clueHtml: `Head <strong>${dir1}</strong> toward the sandy shore until you spot an ancient archway made of mossy stone. Your first chest rests directly <strong>beneath</strong> the arch.`,
+            glossaryHint: 'archway = curved stone structure, mossy = covered in moss, beneath = directly underneath',
+            vocabWord: 'beneath',
+            question: 'In the clue: "Your first chest rests directly <strong>beneath</strong> the arch." What is the best synonym for <em>beneath</em>?',
+            options: ['Underneath / directly below', 'Beside / next to', 'Above / on top of'],
+            correctIndex: 0
+        },
+        {
+            title: 'Clue 2: The Secluded Grove',
+            pos: chest2,
+            clueHtml: `From the ruins, navigate <strong>${dir2}</strong> across the terrain into a <strong>secluded</strong> oak grove. Look for a wooden platform hidden among the trees.`,
+            glossaryHint: 'terrain = stretch of land, secluded = sheltered and hidden away, grove = small group of trees',
+            vocabWord: 'secluded',
+            question: 'What does it mean that the oak grove is <strong>secluded</strong>?',
+            options: ['Crowded and noisy', 'Sheltered and hidden away from open view', 'Completely underwater'],
+            correctIndex: 1
+        },
+        {
+            title: 'Clue 3: The Rugged Summit',
+            pos: chest3,
+            clueHtml: `Leave the forest behind and travel <strong>${dir3}</strong>. <strong>Ascend</strong> the steepest rocky hill to reach the highest summit in the region.`,
+            glossaryHint: 'ascend = climb upward, steepest = rising at a sharp angle, summit = highest peak',
+            vocabWord: 'ascend',
+            question: 'If you are instructed to <strong>ascend</strong> the steepest hill, what must you do?',
+            options: ['Dig a tunnel underneath it', 'Walk around its base', 'Climb up toward the top'],
+            correctIndex: 2
+        },
+        {
+            title: 'Clue 4: Tranquil Waters',
+            pos: chest4,
+            clueHtml: `Survey the landscape from the peak, then head <strong>${dir4}</strong> down toward the <strong>tranquil</strong> lake. A wooden pier extends out onto the water.`,
+            glossaryHint: 'survey = look out over, tranquil = calm and peaceful, pier = wooden walkway over water',
+            vocabWord: 'tranquil',
+            question: 'Which word best describes <strong>tranquil</strong> waters?',
+            options: ['Calm and peaceful', 'Frozen solid', 'Stormy and dangerous'],
+            correctIndex: 0
+        },
+        {
+            title: 'Clue 5: The Subterranean Vault',
+            pos: chest5,
+            clueHtml: `For the final treasure, travel <strong>${dir5}</strong> toward the center of the island. Locate the glass beacon and excavate the soil to uncover a <strong>subterranean</strong> chest!`,
+            glossaryHint: 'beacon = guiding signal, excavate = dig out, subterranean = existing underground',
+            vocabWord: 'subterranean',
+            question: 'Where is a <strong>subterranean</strong> vault located?',
+            options: ['Floating high in the sky', 'Underground, beneath the earth’s surface', 'At the very top of an oak tree'],
+            correctIndex: 1
+        }
+    ];
+
+    questState.currentIndex = 0;
+    questState.completed = false;
+    questState.startTime = Date.now();
+    questState.elapsedSeconds = 0;
+    questState.learnedVocab = [];
+    questState.npcQuestStage = 'locked';
+
+    // 4. Spawn NPC (Elder Thomas) and his stranded dog at the southeast lake
+    spawnVillagerAndDog(lakePos);
+
+    updateQuestHUD();
+    startQuestTimer();
+    showToast('New treasure hunt generated! Follow your compass and the clue in the top right.');
+}
+
+/**
+ * Creates a 3D villager (Elder Thomas) on a dry dock and his dog on a sandbank in the lake
+ */
+function spawnVillagerAndDog(lakePos) {
+    if (npcGroup) scene.remove(npcGroup);
+    if (dogGroup) scene.remove(dogGroup);
+    npcMeshes.length = 0;
+
+    // Place Elder Thomas on a dry wooden dock on the western shore so he is always above water
+    const npcX = lakePos.x - 5;
+    const npcZ = lakePos.z + 2;
+    const rawNpcY = getSurfaceY(npcX, npcZ);
+    const platformY = Math.max(rawNpcY, WATER_LEVEL);
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+            addBlock(npcX + dx, platformY, npcZ + dz, 'planks');
+            removeBlock(npcX + dx, platformY + 1, npcZ + dz, false);
+            removeBlock(npcX + dx, platformY + 2, npcZ + dz, false);
+        }
+    }
+    const npcY = platformY + 1;
+    questState.npcPos = { x: npcX, y: npcY, z: npcZ };
+
+    npcGroup = new THREE.Group();
+    npcGroup.position.set(npcX + 0.5, npcY, npcZ + 0.5);
+
+    const robeMat = new THREE.MeshLambertMaterial({ color: 0x6b4226 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+    const hatMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.35), robeMat);
+    body.position.y = 0.5;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), skinMat);
+    head.position.y = 1.25;
+    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.65), hatMat);
+    hat.position.y = 1.5;
+
+    // Exclamation marker above head
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.14), markerMat);
+    marker.position.y = 1.9;
+    npcGroup.userData.marker = marker;
+
+    [body, head, hat].forEach(part => {
+        part.userData.isNPC = true;
+        npcMeshes.push(part);
+        npcGroup.add(part);
+    });
+    npcGroup.add(marker);
+    scene.add(npcGroup);
+
+    // Place the dog on a small sandbank across the water (5 blocks east)
+    const dogX = npcX + 5;
+    const dogZ = npcZ;
+    addBlock(dogX, WATER_LEVEL, dogZ, 'sand');
+    addBlock(dogX + 1, WATER_LEVEL, dogZ, 'sand');
+    removeBlock(dogX, WATER_LEVEL + 1, dogZ, false);
+    removeBlock(dogX + 1, WATER_LEVEL + 1, dogZ, false);
+    questState.dogPos = { x: dogX, y: WATER_LEVEL + 1, z: dogZ };
+
+    dogGroup = new THREE.Group();
+    dogGroup.position.set(dogX + 0.5, WATER_LEVEL + 1, dogZ + 0.5);
+
+    const furMat = new THREE.MeshLambertMaterial({ color: 0xc28e5c });
+    const collarMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+    const dogBody = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.65), furMat);
+    dogBody.position.y = 0.25;
+    const dogHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), furMat);
+    dogHead.position.set(0, 0.45, 0.35);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.1, 0.35), collarMat);
+    collar.position.set(0, 0.38, 0.25);
+
+    dogGroup.add(dogBody, dogHead, collar);
+    scene.add(dogGroup);
+}
+
+/**
+ * Checks whether the player has built a bridge between Elder Thomas and the dog
+ */
+function checkBridgeBuilt() {
+    if (!questState.npcPos || !questState.dogPos) return false;
+    let bridgeBlocks = 0;
+    const startX = questState.npcPos.x + 1;
+    const endX = questState.dogPos.x - 1;
+    const zCenter = questState.npcPos.z;
+
+    for (let x = startX; x <= endX; x++) {
+        let hasSolidStep = false;
+        for (let dz = -1; dz <= 1; dz++) {
+            for (let y = WATER_LEVEL; y <= WATER_LEVEL + 2; y++) {
+                const b = getBlock(x, y, zCenter + dz);
+                if (b && b.type !== 'water') {
+                    hasSolidStep = true;
+                }
+            }
+        }
+        if (hasSolidStep) bridgeBlocks++;
+    }
+    return bridgeBlocks >= 3;
+}
+
+// --- UPDATING TREASURE HUNT HUD, TIMER & MODALS ---
+
+function startQuestTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        if (!isPlaying || modalOpen) return;
+        questState.elapsedSeconds++;
+        const mins = String(Math.floor(questState.elapsedSeconds / 60)).padStart(2, '0');
+        const secs = String(questState.elapsedSeconds % 60).padStart(2, '0');
+        const timerEl = document.getElementById('quest-timer');
+        if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+    }, 1000);
+}
+
+function updateQuestHUD() {
+    const titleEl = document.getElementById('quest-stage-title');
+    const clueEl = document.getElementById('quest-clue-text');
+    if (!titleEl || !clueEl) return;
+
+    if (!questState.completed) {
+        const stage = questState.stages[questState.currentIndex];
+        titleEl.textContent = `Clue ${questState.currentIndex + 1} of ${questState.stages.length}`;
+        clueEl.innerHTML = stage.clueHtml;
+    } else if (questState.npcQuestStage === 'find_npc') {
+        titleEl.textContent = 'Part 2: The Villager’s Request';
+        clueEl.innerHTML = `Travel <strong>southeast</strong> to the lakeside dock and speak with <strong>Elder Thomas</strong> (press <strong>E</strong> or click him).`;
+    } else if (questState.npcQuestStage === 'build_bridge') {
+        titleEl.textContent = 'Part 2: Build a Bridge';
+        clueEl.innerHTML = `Construct a <strong>sturdy bridge</strong> across the water so Elder Thomas can reach his stranded dog, then talk to him again!`;
+    } else {
+        titleEl.textContent = 'All Quests Completed!';
+        clueEl.innerHTML = `You mastered both the <strong>Treasure Hunt</strong> and the <strong>Lakeside Rescue</strong> in English Level 1!`;
+    }
+}
+
+function openChestModal(x, y, z) {
+    if (questState.completed) {
+        showToast('All treasure chests have already been unlocked!');
+        return;
+    }
+    const stage = questState.stages[questState.currentIndex];
+    if (stage.pos.x !== x || stage.pos.y !== y || stage.pos.z !== z) {
+        showToast('This chest is sealed! Solve your current clue first.');
+        return;
+    }
+
+    resetKeys();
+    modalOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    const modal = document.getElementById('chest-modal');
+    const title = document.getElementById('chest-modal-title');
+    const questionEl = document.getElementById('chest-question');
+    const optionsEl = document.getElementById('chest-options');
+    const feedbackEl = document.getElementById('chest-feedback');
+
+    title.textContent = `🔓 ${stage.title}`;
+    questionEl.innerHTML = stage.question;
+    feedbackEl.textContent = '';
+    optionsEl.innerHTML = '';
+
+    stage.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn';
+        btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+        btn.onclick = () => {
+            if (idx === stage.correctIndex) {
+                removeBlock(x, y, z);
+                if (!questState.learnedVocab.includes(stage.vocabWord)) {
+                    questState.learnedVocab.push(`${stage.vocabWord} (${stage.options[idx]})`);
+                }
+                closeAllModals();
+
+                if (questState.currentIndex + 1 < questState.stages.length) {
+                    questState.currentIndex++;
+                    updateQuestHUD();
+                    showToast(`✅ Chest unlocked! Clue ${questState.currentIndex + 1} revealed.`);
+                } else {
+                    questState.completed = true;
+                    questState.npcQuestStage = 'find_npc';
+                    updateQuestHUD();
+                    openVictoryModal();
+                }
+            } else {
+                btn.classList.add('wrong');
+                feedbackEl.style.color = '#f87171';
+                feedbackEl.textContent = 'Not quite! Re-read the clue carefully and try again.';
+            }
+        };
+        optionsEl.appendChild(btn);
+    });
+
+    modal.style.display = 'flex';
+}
+
+function openVictoryModal() {
+    resetKeys();
+    modalOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    const modal = document.getElementById('victory-modal');
+    const statsEl = document.getElementById('victory-stats');
+    const listEl = document.getElementById('victory-vocab-list');
+
+    const mins = Math.floor(questState.elapsedSeconds / 60);
+    const secs = questState.elapsedSeconds % 60;
+    statsEl.textContent = `You solved all 5 clues in ${mins}m ${secs}s!`;
+
+    listEl.innerHTML = '';
+    questState.learnedVocab.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        listEl.appendChild(li);
+    });
+
+    modal.style.display = 'flex';
+}
+
+function openJournalModal() {
+    resetKeys();
+    modalOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    const modal = document.getElementById('journal-modal');
+    const entriesEl = document.getElementById('journal-entries');
+    entriesEl.innerHTML = '';
+
+    questState.stages.forEach((st, idx) => {
+        if (idx <= questState.currentIndex || questState.completed) {
+            const div = document.createElement('div');
+            const isDone = idx < questState.currentIndex || questState.completed;
+            div.className = `journal-entry ${isDone ? 'completed' : 'current'}`;
+            div.innerHTML = `<strong>${isDone ? '✅' : '📍'} ${st.title}</strong><br>${st.clueHtml}`;
+            entriesEl.appendChild(div);
+        }
+    });
+
+    modal.style.display = 'flex';
+}
+
+function openNpcModal() {
+    resetKeys();
+    modalOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    const modal = document.getElementById('npc-modal');
+    const dialogueEl = document.getElementById('npc-dialogue-text');
+    const optionsEl = document.getElementById('npc-options');
+    const feedbackEl = document.getElementById('npc-feedback');
+    feedbackEl.textContent = '';
+    optionsEl.innerHTML = '';
+
+    if (questState.npcQuestStage === 'locked') {
+        dialogueEl.innerHTML = `"Greetings, traveler! I have an urgent matter by the lake, but you ought to finish your <strong>Treasure Hunt</strong> first."`;
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn';
+        btn.textContent = 'A. "Understood! I will return once I have found all five chests."';
+        btn.onclick = () => closeAllModals();
+        optionsEl.appendChild(btn);
+    } else if (questState.npcQuestStage === 'find_npc') {
+        dialogueEl.innerHTML = `"Hello traveler! I lost my dog near the lake—he is stranded on that sandbank across the water. Can you build a bridge across the water so I can find him?"`;
+        const replies = [
+            { text: 'A. "Of course! I will construct a sturdy bridge across the water right away."', valid: true },
+            { text: 'B. "Certainly! Let me gather some planks and build a safe path to your dog."', valid: true },
+            { text: 'C. "No way, dogs can swim just fine on their own."', valid: false }
+        ];
+        replies.forEach(rep => {
+            const btn = document.createElement('button');
+            btn.className = 'quiz-opt-btn';
+            btn.textContent = rep.text;
+            btn.onclick = () => {
+                if (rep.valid) {
+                    questState.npcQuestStage = 'build_bridge';
+                    updateQuestHUD();
+                    closeAllModals();
+                    showToast('🧱 Build a bridge across the water to the dog, then talk to Elder Thomas!');
+                } else {
+                    btn.classList.add('wrong');
+                    feedbackEl.style.color = '#f87171';
+                    feedbackEl.textContent = 'Elder Thomas looks disappointed. Try offering polite assistance instead!';
+                }
+            };
+            optionsEl.appendChild(btn);
+        });
+    } else if (questState.npcQuestStage === 'build_bridge') {
+        if (checkBridgeBuilt()) {
+            dialogueEl.innerHTML = `"Splendid work! That bridge looks completely sturdy. Thank you so much for your kindness and craftsmanship, traveler!"`;
+            questState.npcQuestStage = 'completed';
+            updateQuestHUD();
+            const btn = document.createElement('button');
+            btn.className = 'quiz-opt-btn';
+            btn.textContent = 'A. "You are very welcome, Elder Thomas! Glad I could help."';
+            btn.onclick = () => {
+                closeAllModals();
+                showToast('🎉 Congratulations! You completed Part 2: The Villager’s Request!');
+            };
+            optionsEl.appendChild(btn);
+        } else {
+            dialogueEl.innerHTML = `"The water is still too deep to cross! Could you place at least 3–4 solid blocks forming a bridge toward the sandbank?"`;
+            const btn = document.createElement('button');
+            btn.className = 'quiz-opt-btn';
+            btn.textContent = 'A. "I am on it! I will finish building the bridge now."';
+            btn.onclick = () => closeAllModals();
+            optionsEl.appendChild(btn);
+        }
+    } else {
+        dialogueEl.innerHTML = `"Thanks to your bridge, my dog and I are reunited. Feel free to keep building and exploring the island!"`;
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn';
+        btn.textContent = 'A. "Thank you! Have a wonderful day."';
+        btn.onclick = () => closeAllModals();
+        optionsEl.appendChild(btn);
+    }
+
+    modal.style.display = 'flex';
+}
+
+function closeAllModals() {
+    resetKeys();
+    modalOpen = false;
+    document.getElementById('chest-modal').style.display = 'none';
+    document.getElementById('journal-modal').style.display = 'none';
+    document.getElementById('victory-modal').style.display = 'none';
+    document.getElementById('npc-modal').style.display = 'none';
+    if (renderer && renderer.domElement) {
+        renderer.domElement.focus();
+    }
+    try {
+        renderer.domElement.requestPointerLock();
+    } catch (e) {}
+}
+
+/**
+ * Skips directly to Part 2 (NPC Quest) and teleports the player next to Elder Thomas
+ */
+function skipToPhaseTwo() {
+    resetKeys();
+    questState.completed = true;
+    questState.npcQuestStage = 'find_npc';
+    updateQuestHUD();
+
+    if (questState.npcPos) {
+        player.position.set(questState.npcPos.x - 1.5, questState.npcPos.y + 0.5, questState.npcPos.z);
+        player.velocity.set(0, 0, 0);
+        // Face east toward Elder Thomas and the lake
+        player.yaw = -Math.PI / 2;
+        player.pitch = -0.1;
+    }
+
+    document.getElementById('overlay').style.display = 'none';
+    document.getElementById('crosshair').style.display = 'block';
+    isPlaying = true;
+    closeAllModals();
+    if (renderer && renderer.domElement) {
+        renderer.domElement.focus();
+    }
+    showToast('⏭ Skipped to Part 2! Press E or click on Elder Thomas.');
+}
+
+// --- HOTBAR & USER INTERFACE ---
+
+function buildHotbarUI() {
+    const hotbar = document.getElementById('hotbar');
+    hotbar.innerHTML = '';
+
+    BLOCK_TYPES.forEach((b, index) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot' + (index === selectedSlot ? ' active' : '');
+        slot.dataset.index = index;
+
+        const num = document.createElement('span');
+        num.className = 'slot-number';
+        num.textContent = index + 1;
+
+        const img = document.createElement('img');
+        img.className = 'slot-preview';
+        img.src = previewDataUrls[b.id];
+        img.alt = b.name;
+
+        slot.appendChild(num);
+        slot.appendChild(img);
+        slot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectSlot(index);
+        });
+
+        hotbar.appendChild(slot);
+    });
+}
+
+function selectSlot(index) {
+    if (index < 0) index = BLOCK_TYPES.length - 1;
+    if (index >= BLOCK_TYPES.length) index = 0;
+    selectedSlot = index;
+
+    document.querySelectorAll('.slot').forEach((el, i) => {
+        el.classList.toggle('active', i === selectedSlot);
+    });
+    document.getElementById('selected-block-name').textContent = BLOCK_TYPES[selectedSlot].name;
+}
+
+// --- PHYSICS & COLLISION HANDLING (AABB) ---
+
+function checkCollision(pos) {
+    const minX = Math.floor(pos.x - player.radius);
+    const maxX = Math.floor(pos.x + player.radius);
+    const minY = Math.floor(pos.y);
+    const maxY = Math.floor(pos.y + player.height - 0.05);
+    const minZ = Math.floor(pos.z - player.radius);
+    const maxZ = Math.floor(pos.z + player.radius);
+
+    for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+                const b = getBlock(x, y, z);
+                if (b && b.type !== 'water') {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+function isPlayerInWater() {
+    const feetBlock = getBlock(player.position.x, player.position.y + 0.3, player.position.z);
+    return feetBlock && feetBlock.type === 'water';
+}
+
+function updatePhysics(dt) {
+    const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+    const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+    const moveDir = new THREE.Vector3(0, 0, 0);
+    if (keys.KeyW || keys.ArrowUp) moveDir.add(forward);
+    if (keys.KeyS || keys.ArrowDown) moveDir.sub(forward);
+    if (keys.KeyD || keys.ArrowRight) moveDir.add(right);
+    if (keys.KeyA || keys.ArrowLeft) moveDir.sub(right);
+
+    if (moveDir.lengthSq() > 0) {
+        moveDir.normalize();
+    }
+
+    const inWater = isPlayerInWater();
+    const currentSpeed = player.speed * (keys.ShiftLeft || keys.ShiftRight ? player.sprintMultiplier : 1.0) * (inWater ? 0.6 : 1.0);
+
+    player.velocity.x = moveDir.x * currentSpeed;
+    player.velocity.z = moveDir.z * currentSpeed;
+
+    // Gravity and jumping/swimming
+    if (inWater) {
+        player.velocity.y -= player.gravity * 0.25 * dt;
+        player.velocity.y = Math.max(player.velocity.y, -3.5);
+        if (keys.Space) {
+            player.velocity.y = 4.5;
+        }
+    } else {
+        player.velocity.y -= player.gravity * dt;
+        if (keys.Space && player.onGround) {
+            player.velocity.y = player.jumpForce;
+            player.onGround = false;
+        }
+    }
+
+    // Move along X with collision
+    player.position.x += player.velocity.x * dt;
+    if (checkCollision(player.position)) {
+        player.position.x -= player.velocity.x * dt;
+        player.velocity.x = 0;
+    }
+
+    // Move along Z with collision
+    player.position.z += player.velocity.z * dt;
+    if (checkCollision(player.position)) {
+        player.position.z -= player.velocity.z * dt;
+        player.velocity.z = 0;
+    }
+
+    // Move along Y with collision
+    player.onGround = false;
+    player.position.y += player.velocity.y * dt;
+    if (checkCollision(player.position)) {
+        if (player.velocity.y < 0) {
+            player.onGround = true;
+        }
+        player.position.y -= player.velocity.y * dt;
+        player.velocity.y = 0;
+    }
+
+    // Prevent falling out of the world
+    if (player.position.y < -10) {
+        player.position.set(WORLD_SIZE / 2, WORLD_HEIGHT + 2, WORLD_SIZE / 2);
+        player.velocity.set(0, 0, 0);
+    }
+
+    // Update camera
+    camera.position.set(player.position.x, player.position.y + player.eyeHeight, player.position.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+
+    // Update HUD
+    document.getElementById('compass-display').textContent = `Compass: ${getPlayerCompassString()}`;
+    document.getElementById('coords').textContent =
+        `Position: ${Math.floor(player.position.x)}, ${Math.floor(player.position.y)}, ${Math.floor(player.position.z)}`;
+}
+
+// --- BLOCK INTERACTION (RAYCASTING) ---
+
+function getTargetBlock() {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(blockMeshes, false);
+    if (hits.length > 0) {
+        return hits[0];
+    }
+    return null;
+}
+
+function getTargetNPC() {
+    if (npcMeshes.length === 0) return null;
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(npcMeshes, false);
+    return hits.length > 0 ? hits[0] : null;
+}
+
+function updateBlockHighlight() {
+    const targetHintEl = document.getElementById('target-hint');
+    const npcHit = getTargetNPC();
+    if (npcHit && isPlaying && !modalOpen) {
+        highlightMesh.visible = false;
+        if (targetHintEl) targetHintEl.textContent = 'Target: Elder Thomas [E / Click]';
+        return;
+    }
+
+    const hit = getTargetBlock();
+    if (hit && isPlaying && !modalOpen) {
+        const { x, y, z, type } = hit.object.userData;
+        highlightMesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+        highlightMesh.visible = true;
+        if (targetHintEl) {
+            targetHintEl.textContent = `Target: ${BLOCK_LABELS_EN[type] || type}`;
+        }
+    } else {
+        highlightMesh.visible = false;
+        if (targetHintEl) {
+            targetHintEl.textContent = 'Target: -';
+        }
+    }
+}
+
+function breakTargetBlock() {
+    if (modalOpen) return;
+    if (getTargetNPC()) {
+        openNpcModal();
+        return;
+    }
+    const hit = getTargetBlock();
+    if (hit) {
+        const { x, y, z, type } = hit.object.userData;
+        if (type === 'chest') {
+            openChestModal(x, y, z);
+            return;
+        }
+        removeBlock(x, y, z);
+    }
+}
+
+function placeTargetBlock() {
+    if (modalOpen) return;
+    if (getTargetNPC()) {
+        openNpcModal();
+        return;
+    }
+    const hit = getTargetBlock();
+    if (hit) {
+        const { x, y, z, type } = hit.object.userData;
+        if (type === 'chest') {
+            openChestModal(x, y, z);
+            return;
+        }
+        const normal = hit.face.normal;
+        const nx = x + Math.round(normal.x);
+        const ny = y + Math.round(normal.y);
+        const nz = z + Math.round(normal.z);
+
+        const blockBox = new THREE.Box3(
+            new THREE.Vector3(nx, ny, nz),
+            new THREE.Vector3(nx + 1, ny + 1, nz + 1)
+        );
+        const playerBox = new THREE.Box3(
+            new THREE.Vector3(player.position.x - player.radius, player.position.y, player.position.z - player.radius),
+            new THREE.Vector3(player.position.x + player.radius, player.position.y + player.height, player.position.z + player.radius)
+        );
+
+        if (!blockBox.intersectsBox(playerBox)) {
+            const chosenType = BLOCK_TYPES[selectedSlot].id;
+            addBlock(nx, ny, nz, chosenType);
+        }
+    }
+}
+
+// --- INPUT & EVENT LISTENERS ---
+
+function setupControls() {
+    const overlay = document.getElementById('overlay');
+    const playBtn = document.getElementById('play-btn');
+    const newWorldBtn = document.getElementById('new-world-btn');
+    const crosshair = document.getElementById('crosshair');
+
+    playBtn.addEventListener('click', () => {
+        resetKeys();
+        overlay.style.display = 'none';
+        crosshair.style.display = 'block';
+        isPlaying = true;
+        renderer.domElement.focus();
+        try {
+            renderer.domElement.requestPointerLock();
+        } catch (e) {}
+    });
+
+    newWorldBtn.addEventListener('click', () => {
+        resetKeys();
+        generateWorld();
+        overlay.style.display = 'none';
+        crosshair.style.display = 'block';
+        isPlaying = true;
+        renderer.domElement.focus();
+        try {
+            renderer.domElement.requestPointerLock();
+        } catch (e) {}
+    });
+
+    newWorldBtn.addEventListener('click', () => {
+        generateWorld();
+        overlay.style.display = 'none';
+        crosshair.style.display = 'block';
+        isPlaying = true;
+        try {
+            renderer.domElement.requestPointerLock();
+        } catch (e) {}
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+        if (document.pointerLockElement === renderer.domElement) {
+            isPlaying = true;
+            overlay.style.display = 'none';
+            crosshair.style.display = 'block';
+        }
+    });
+
+    // Mouse look (supports both Pointer Lock and click-drag in sandboxed previews)
+    let isDraggingLook = false;
+    document.addEventListener('mousemove', (e) => {
+        if (!isPlaying || modalOpen) return;
+        if (document.pointerLockElement === renderer.domElement || isDraggingLook) {
+            const sensitivity = 0.0024;
+            player.yaw -= e.movementX * sensitivity;
+            player.pitch -= e.movementY * sensitivity;
+            player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+        }
+    });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+        renderer.domElement.focus();
+        if (!isPlaying || modalOpen) return;
+        isDraggingLook = true;
+        if (document.pointerLockElement !== renderer.domElement) {
+            try {
+                renderer.domElement.requestPointerLock();
+            } catch (err) {}
+        }
+        if (e.button === 0) {
+            breakTargetBlock();
+        } else if (e.button === 2) {
+            placeTargetBlock();
+        }
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDraggingLook = false;
+    });
+
+    window.addEventListener('blur', () => {
+        resetKeys();
+        isDraggingLook = false;
+    });
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Keyboard controls (supports both e.code and lowercase e.key fallback)
+    window.addEventListener('keydown', (e) => {
+        const k = e.key ? e.key.toLowerCase() : '';
+        if (e.code in keys) {
+            keys[e.code] = true;
+        }
+        if (k === 'w') keys.KeyW = true;
+        if (k === 'a') keys.KeyA = true;
+        if (k === 's') keys.KeyS = true;
+        if (k === 'd') keys.KeyD = true;
+        if (e.code === 'Space' || k === ' ') {
+            keys.Space = true;
+            if (isPlaying && !modalOpen) e.preventDefault();
+        }
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && isPlaying && !modalOpen) {
+            e.preventDefault();
+        }
+
+        if (e.code === 'Escape') {
+            if (modalOpen) {
+                closeAllModals();
+            } else if (isPlaying) {
+                resetKeys();
+                isPlaying = false;
+                if (document.pointerLockElement) document.exitPointerLock();
+                overlay.style.display = 'flex';
+                crosshair.style.display = 'none';
+            }
+        }
+        if (e.code.startsWith('Digit')) {
+            const num = parseInt(e.code.replace('Digit', ''), 10);
+            if (num >= 1 && num <= BLOCK_TYPES.length) {
+                selectSlot(num - 1);
+            }
+        }
+        if ((e.code === 'KeyE' || k === 'e') && isPlaying && !modalOpen) {
+            if (questState.npcPos) {
+                const distToNpc = Math.hypot(
+                    player.position.x - (questState.npcPos.x + 0.5),
+                    player.position.z - (questState.npcPos.z + 0.5)
+                );
+                if (distToNpc < 4.5 || getTargetNPC()) {
+                    openNpcModal();
+                    return;
+                }
+            }
+            placeTargetBlock();
+        }
+        if ((e.code === 'KeyJ' || k === 'j') && isPlaying) {
+            if (document.getElementById('journal-modal').style.display === 'flex') {
+                closeAllModals();
+            } else if (!modalOpen) {
+                openJournalModal();
+            }
+        }
+        if ((e.code === 'KeyC' || k === 'c') && isPlaying) {
+            speakCurrentClue();
+        }
+        if ((e.code === 'KeyH' || k === 'h') && isPlaying) {
+            showGlossaryHint();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const k = e.key ? e.key.toLowerCase() : '';
+        if (e.code in keys) {
+            keys[e.code] = false;
+        }
+        if (k === 'w') keys.KeyW = false;
+        if (k === 'a') keys.KeyA = false;
+        if (k === 's') keys.KeyS = false;
+        if (k === 'd') keys.KeyD = false;
+        if (e.code === 'Space' || k === ' ') keys.Space = false;
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDraggingLook = false;
+    });
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+        if (e.code in keys) {
+            keys[e.code] = true;
+        }
+        if (e.code === 'Escape') {
+            if (modalOpen) {
+                closeAllModals();
+            } else if (isPlaying) {
+                isPlaying = false;
+                if (document.pointerLockElement) document.exitPointerLock();
+                overlay.style.display = 'flex';
+                crosshair.style.display = 'none';
+            }
+        }
+        if (e.code.startsWith('Digit')) {
+            const num = parseInt(e.code.replace('Digit', ''), 10);
+            if (num >= 1 && num <= BLOCK_TYPES.length) {
+                selectSlot(num - 1);
+            }
+        }
+        if (e.code === 'KeyE' && isPlaying && !modalOpen) {
+            if (questState.npcPos) {
+                const distToNpc = Math.hypot(
+                    player.position.x - (questState.npcPos.x + 0.5),
+                    player.position.z - (questState.npcPos.z + 0.5)
+                );
+                if (distToNpc < 4.5 || getTargetNPC()) {
+                    openNpcModal();
+                    return;
+                }
+            }
+            placeTargetBlock();
+        }
+        if (e.code === 'KeyJ' && isPlaying) {
+            if (document.getElementById('journal-modal').style.display === 'flex') {
+                closeAllModals();
+            } else if (!modalOpen) {
+                openJournalModal();
+            }
+        }
+        if (e.code === 'KeyC' && isPlaying) {
+            speakCurrentClue();
+        }
+        if (e.code === 'KeyH' && isPlaying) {
+            showGlossaryHint();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code in keys) {
+            keys[e.code] = false;
+        }
+    });
+
+    window.addEventListener('wheel', (e) => {
+        if (!isPlaying || modalOpen) return;
+        if (e.deltaY > 0) {
+            selectSlot(selectedSlot + 1);
+        } else if (e.deltaY < 0) {
+            selectSlot(selectedSlot - 1);
+        }
+    });
+
+    // Modal buttons
+    document.getElementById('chest-listen-btn').addEventListener('click', speakCurrentClue);
+    document.getElementById('chest-close-btn').addEventListener('click', closeAllModals);
+    document.getElementById('journal-listen-btn').addEventListener('click', speakCurrentClue);
+    document.getElementById('journal-close-btn').addEventListener('click', closeAllModals);
+    document.getElementById('npc-listen-btn').addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const text = document.getElementById('npc-dialogue-text').textContent;
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = 'en-GB';
+        utt.rate = 0.92;
+        window.speechSynthesis.speak(utt);
+    });
+    document.getElementById('npc-close-btn').addEventListener('click', closeAllModals);
+    document.getElementById('victory-explore-btn').addEventListener('click', () => {
+        closeAllModals();
+        showToast('Head southeast to the lake to speak with Elder Thomas!');
+    });
+    document.getElementById('victory-new-btn').addEventListener('click', () => {
+        closeAllModals();
+        generateWorld();
+    });
+    document.getElementById('skip-phase2-btn').addEventListener('click', skipToPhaseTwo);
+
+    // Mobile/tablet touch controls
+    const bindTouch = (id, keyCode) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+        el.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+    };
+    bindTouch('btn-w', 'KeyW');
+    bindTouch('btn-a', 'KeyA');
+    bindTouch('btn-s', 'KeyS');
+    bindTouch('btn-d', 'KeyD');
+    bindTouch('btn-jump', 'Space');
+
+    const btnBreak = document.getElementById('btn-break');
+    if (btnBreak) btnBreak.addEventListener('touchstart', (e) => { e.preventDefault(); breakTargetBlock(); });
+    const btnPlace = document.getElementById('btn-place');
+    if (btnPlace) btnPlace.addEventListener('touchstart', (e) => { e.preventDefault(); placeTargetBlock(); });
+
+    let lastTouchX = 0, lastTouchY = 0;
+    renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+        }
+    });
+    renderer.domElement.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isPlaying && !modalOpen) {
+            const dx = e.touches[0].clientX - lastTouchX;
+            const dy = e.touches[0].clientY - lastTouchY;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+            player.yaw -= dx * 0.006;
+            player.pitch -= dy * 0.006;
+            player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+        }
+    });
+}
+
+// --- INITIALIZATION & ANIMATION LOOP ---
+
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 22, 58);
+
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.BasicShadowMap;
+    renderer.domElement.tabIndex = 0;
+    document.getElementById('game-container').appendChild(renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5e0, 0.8);
+    dirLight.position.set(35, 55, 25);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    // Wireframe highlight around targeted block
+    const hlGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+    const hlMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+    highlightMesh = new THREE.LineSegments(hlGeo, hlMat);
+    highlightMesh.visible = false;
+    scene.add(highlightMesh);
+
+    initTexturesAndMaterials();
+    buildHotbarUI();
+    generateWorld();
+    setupControls();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        // Animate exclamation marker above the villager
+        if (npcGroup && npcGroup.userData.marker) {
+            npcGroup.userData.marker.position.y = 1.9 + Math.sin(now * 0.004) * 0.1;
+            npcGroup.userData.marker.rotation.y += dt * 1.5;
+        }
+
+        if (isPlaying && !modalOpen) {
+            updatePhysics(dt);
+            updateBlockHighlight();
+        }
+        renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
